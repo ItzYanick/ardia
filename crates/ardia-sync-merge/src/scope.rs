@@ -1551,6 +1551,7 @@ fn ingest(
             },
         ),
     };
+    state.damaged.shift_remove(id);
     if let Some(at) = retry {
         state.files.shift_remove(id);
         state.runtime.retry_at.insert(id.to_owned(), at);
