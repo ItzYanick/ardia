@@ -770,7 +770,8 @@ fn cycle_consent_and_queued_setting_ordering() {
         a.engine.queue_type_synced("history", false);
         entered.recv_timeout(Duration::from_secs(10)).unwrap();
         let e = a.engine.clone();
-        let running = thread::spawn(move || e.run_cycle_now(false, force));
+        let scope = ardia_telemetry::scope::Carried::here();
+        let running = thread::spawn(move || scope.run(|| e.run_cycle_now(false, force)));
         thread::sleep(Duration::from_millis(wait_ms));
         mid();
         release.send(()).unwrap();
@@ -778,7 +779,7 @@ fn cycle_consent_and_queued_setting_ordering() {
     };
 
     {
-        let started = ardia_telemetry::test_client::start_shared(false);
+        let started = ardia_telemetry::test_client::start_isolated(false);
         let (folder, a) = make_on("Late consent");
         fs::rename(chain_of(&a, folder.path()), folder.path().join("aside")).unwrap();
         run_held(&a, false, 200, &|| {
