@@ -1,0 +1,4 @@
+<!doctype html><meta name=viewport content="width=device-width,initial-scale=1"><title>Bars</title>
+<style>body{margin:0;font:18px sans-serif;background:#fff}@media(prefers-color-scheme:dark){body{background:#223;color:#eee}}p{padding:0 16px}footer{position:fixed;left:0;right:0;bottom:0;height:56px;background:#1565c0;color:#fff;text-align:center;line-height:56px}</style>
+<p><a href="/page.html?next">LINKHERE to another page</a><p><input placeholder="FIELDHERE" style="font-size:20px"><div id=t></div><footer>PAGE FOOTER</footer>
+<script>for(let i=0;i<60;i++)t.innerHTML+=`<p>Line ${i} of a long page`;const l=w=>fetch('/log?'+encodeURIComponent(w+' '+innerHeight+' '+Math.round(performance.now())));addEventListener('resize',()=>l('resize'));l('load')</script>
