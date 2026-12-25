@@ -5250,6 +5250,16 @@ extern "C" fn handle_key_event(
     native_event: *mut AnyObject,
     key_equivalent: bool,
 ) -> Bool {
+    let handled = dispatch_key_event(this, native_event, key_equivalent);
+    gesture_present::present_key(&unsafe { get_window_state(this) });
+    handled
+}
+
+fn dispatch_key_event(
+    this: &AnyObject,
+    native_event: *mut AnyObject,
+    key_equivalent: bool,
+) -> Bool {
     let window_state = unsafe { get_window_state(this) };
     let mut lock = window_state.as_ref().lock();
 
