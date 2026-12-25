@@ -10,11 +10,16 @@ use objc2_foundation::{NSError, NSString, NSURL, NSUUID};
 use objc2_web_kit::{
     WKWebExtension, WKWebExtensionContext, WKWebExtensionContextPermissionStatus,
     WKWebExtensionController, WKWebExtensionControllerConfiguration, WKWebExtensionMatchPattern,
-    WKWebExtensionTab, WKWebView, WKWebViewConfiguration, WKWebsiteDataStore,
+    WKWebExtensionTab, WKWebExtensionWindow, WKWebView, WKWebViewConfiguration, WKWebsiteDataStore,
 };
 
+use ardia_state::TabId;
+
 use crate::counted::{main_queue, token};
-use crate::web_extensions::{WebExtension, change};
+use crate::web_extensions::{Anchor, WebExtension, change};
+
+#[path = "popups.rs"]
+mod popups;
 
 const RELOAD_GAP: Duration = Duration::from_millis(50);
 const EXTENSION_BROWSER_NAME: &str = "Chrome/159.0.0.0 Safari/537.36";
@@ -32,6 +37,18 @@ define_class!(
         #[unsafe(method_id(webViewForWebExtensionContext:))]
         fn web_view(&self, _context: &WKWebExtensionContext) -> Option<Retained<WKWebView>> {
             self.ivars().load()
+        }
+
+        #[unsafe(method_id(windowForWebExtensionContext:))]
+        fn window(
+            &self,
+            context: &WKWebExtensionContext,
+        ) -> Option<Retained<ProtocolObject<dyn WKWebExtensionWindow>>> {
+            let web = self.ivars().load();
+            let controller = unsafe { context.webExtensionController() };
+            web.zip(controller)
+                .and_then(|(web, controller)| popups::window_of(&web, &controller))
+                .map(ProtocolObject::from_retained)
         }
     }
 );
@@ -51,6 +68,14 @@ struct Host {
 struct OpenTab {
     controller: Retained<WKWebExtensionController>,
     tab: Retained<ExtensionTab>,
+    shown: u64,
+}
+
+impl OpenTab {
+    fn shows(&self, web: &WKWebView) -> bool {
+        let held = self.tab.ivars().load();
+        held.is_some_and(|held| std::ptr::eq(&*held, web))
+    }
 }
 
 thread_local! {
@@ -135,6 +160,24 @@ fn apply(profile: &str) {
             }
         });
     }
+}
+
+pub fn perform_action(tab: &TabId, id: &str, anchor: Option<Anchor>) -> bool {
+    let Some(web) = crate::page::web_of(tab) else {
+        return false;
+    };
+    let context = HOSTS.with(|hosts| {
+        let hosts = hosts.borrow();
+        let controller = unsafe { web.configuration().webExtensionController() }?;
+        let mut hosts = hosts.values();
+        let host = hosts.find(|host| host.controller.as_ref() == Some(&controller))?;
+        host.loaded.get(id)?.context.clone()
+    });
+    let Some(context) = context.filter(|_| ENABLED.get()) else {
+        return false;
+    };
+    popups::click(&web, &context, id, anchor);
+    true
 }
 
 fn read(profile: String, extension: WebExtension, mtm: MainThreadMarker) {
@@ -256,6 +299,7 @@ fn controller_for(
             &configuration,
         )
     };
+    popups::serve(&controller, mtm);
     with_host(profile, |host| host.controller = Some(controller.clone()));
     Some(controller)
 }
@@ -287,7 +331,17 @@ pub(crate) mod hooks {
         let tab = ExtensionTab::alloc(mtm).set_ivars(Weak::from(web));
         let tab: Retained<ExtensionTab> = unsafe { msg_send![super(tab), init] };
         unsafe { controller.didOpenTab(ProtocolObject::from_ref(&*tab)) };
-        TABS.with(|tabs| tabs.borrow_mut().push(OpenTab { controller, tab }));
+        TABS.with(|tabs| {
+            tabs.borrow_mut().push(OpenTab {
+                controller,
+                tab,
+                shown: 0,
+            })
+        });
+    }
+
+    pub fn shown(web: &WKWebView) {
+        popups::shown(web);
     }
 
     pub fn closed(web: &WKWebView) {
@@ -300,7 +354,10 @@ pub(crate) mod hooks {
             tabs.replace(kept);
             gone
         });
-        for OpenTab { controller, tab } in gone {
+        for OpenTab {
+            controller, tab, ..
+        } in gone
+        {
             unsafe {
                 controller.didCloseTab_windowIsClosing(ProtocolObject::from_ref(&*tab), false)
             };

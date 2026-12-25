@@ -105,3 +105,15 @@ fn every_step_between_small_sets_reaches_exactly_what_is_wanted() {
         assert_eq!(change(&keyed(from), from), Change::default());
     }
 }
+
+#[test]
+fn a_popup_hangs_from_its_button_in_either_coordinate_system() {
+    let button = Anchor {
+        x: 900.0,
+        y: 12.0,
+        width: 28.0,
+        height: 24.0,
+    };
+    assert_eq!(button.origin_y(640.0, true), 12.0);
+    assert_eq!(button.origin_y(640.0, false), 604.0);
+}

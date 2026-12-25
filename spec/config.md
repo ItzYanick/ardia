@@ -105,8 +105,8 @@ Ardia never creates the folder. `ardia config init` does, or the user does.
 - `webKitExtensions` (`false`) runs the Chromium extensions you have turned on in WebKit tabs too, such as the ones
   streaming sites open in. It needs macOS 15.4 or later, and tabs already open need reopening. Page scripts,
   messaging and storage work, with the site access and permissions each extension has in Chromium. Extensions keep
-  separate data in WebKit. Toolbar buttons, popups and side panels don't act on WebKit tabs, and private windows run
-  no extensions there.
+  separate data in WebKit. Toolbar buttons open the extension's own popup from its WebKit copy. Side panels and
+  windows that an extension opens don't act on WebKit tabs, and private windows run no extensions there.
 - `middleClickAutoscroll` (`false`) turns on Chromium's middle-click autoscroll on the Mac, as Chrome has on Windows
   and Linux: press the middle button on a page, then move the pointer to scroll. The engine reads it only at launch,
   so a change takes effect after Ardia quits and reopens.

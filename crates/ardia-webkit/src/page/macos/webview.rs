@@ -47,6 +47,7 @@ define_class!(
             unsafe {
                 let _: () = msg_send![super(self), viewDidUnhide];
             }
+            crate::platform::web_extensions::hooks::shown(self);
             self.mark_next_presentation(showing);
         }
 
@@ -56,6 +57,7 @@ define_class!(
             unsafe {
                 let _: () = msg_send![super(self), viewDidMoveToWindow];
             }
+            crate::platform::web_extensions::hooks::shown(self);
             if web_shown_in_window(self) {
                 self.mark_next_presentation(showing);
             }

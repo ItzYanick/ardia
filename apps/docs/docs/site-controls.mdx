@@ -99,4 +99,4 @@ Some streaming sites use protected video that Chromium can't play. On the Mac, A
 - In **Site Controls**, the **Opens in** row remembers the engine for that site.
 - **Settings › Advanced › Offer WebKit when a video won't play** makes Ardia offer the switch for you.
 
-WebKit pages follow the same ad blocking switches, lists and trusted sites as the rest of Ardia. Extensions don't run there unless you set `webKitExtensions` to `true` in [`config.json`](/config) (macOS 15.4 or later). Many work, but their toolbar buttons and popups don't reach WebKit pages yet.
+WebKit pages follow the same ad blocking switches, lists and trusted sites as the rest of Ardia. Extensions don't run there unless you set `webKitExtensions` to `true` in [`config.json`](/config) (macOS 15.4 or later). Many work, and clicking an extension opens its own WebKit popup. Side panels don't open on WebKit pages yet, and each extension keeps separate data there, so sign in to a password manager once more.

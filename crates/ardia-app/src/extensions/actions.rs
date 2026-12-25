@@ -1,6 +1,9 @@
 use ardia_engine::EngineTabId;
 use ardia_state::{TabId, WindowId};
+use ardia_ui::popovers::extensions::anchor_of;
+use ardia_ui::scale::points;
 use ardia_ui::window::layout::Rect;
+use ardia_webkit::web_extensions;
 
 use crate::coordinator::AppCoordinator;
 use crate::new_tab_pages::shows_bare_new_tab;
@@ -29,6 +32,26 @@ impl AppCoordinator {
             .is_some_and(|popup| popup.extension_id == extension_id);
         self.close_popup(&window);
         if same {
+            return;
+        }
+        if self.is_webkit_page(tab) {
+            let button = anchor_of(&window, extension_id).map(|bounds| {
+                Rect::new(
+                    points(bounds.origin.x),
+                    points(bounds.origin.y),
+                    points(bounds.size.width),
+                    points(bounds.size.height),
+                )
+            });
+            let anchor = button.or(anchor).map(|rect| web_extensions::Anchor {
+                x: rect.x.into(),
+                y: rect.y.into(),
+                width: rect.w.into(),
+                height: rect.h.into(),
+            });
+            if !web_extensions::perform_action(tab, extension_id, anchor) {
+                log::debug!("{extension_id} isn't running on the WebKit page {tab}");
+            }
             return;
         }
         let Some(engine_tab) = self.extension_action_tab(tab, || {

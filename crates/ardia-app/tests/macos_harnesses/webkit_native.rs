@@ -522,11 +522,11 @@ document.dispatchEvent(new MouseEvent("click", {{ bubbles: true, cancelable: tru
     }
 
     const EXTENSION: &str = "abcdefghijklmnopabcdefghijklmnop";
-    const EXTENSION_FILES: [(&str, &str); 3] = [
+    const EXTENSION_FILES: [(&str, &str); 5] = [
         (
             "manifest.json",
             r#"{"manifest_version":3,"name":"Probe","version":"1","permissions":["tabs"],"host_permissions":["http://127.0.0.1/*"],
-"background":{"service_worker":"worker.js"},
+"background":{"service_worker":"worker.js"},"action":{"default_popup":"popup.html"},
 "content_scripts":[{"matches":["http://127.0.0.1/*"],"js":["content.js"]}]}"#,
         ),
         (
@@ -535,7 +535,13 @@ document.dispatchEvent(new MouseEvent("click", {{ bubbles: true, cancelable: tru
         ),
         (
             "content.js",
-            "chrome.runtime.sendMessage(\"hello\").then((agent) => { document.documentElement.dataset.agent = agent; });",
+            "chrome.runtime.sendMessage(\"hello\").then((agent) => { document.documentElement.dataset.agent = agent; });
+chrome.runtime.onMessage.addListener((address) => { document.documentElement.dataset.popup = address; });",
+        ),
+        ("popup.html", "<!doctype html><script src=\"popup.js\"></script>"),
+        (
+            "popup.js",
+            "chrome.tabs.query({ active: true, currentWindow: true }).then(([tab]) => chrome.tabs.sendMessage(tab.id, tab.url));",
         ),
     ];
 
@@ -581,6 +587,15 @@ document.dispatchEvent(new MouseEvent("click", {{ bubbles: true, cancelable: tru
         run.check(
             "a page keeps Safari's user agent while extensions run",
             own.contains(" Version/") && !own.contains("Chrome/"),
+        );
+        run.check(
+            "an extension's popup finds and messages the tab it was opened on",
+            web_extensions::perform_action(&tab, EXTENSION, None)
+                && wait(20, || page_data(&tab, "popup").ends_with("/strict")),
+        );
+        run.check(
+            "an extension that isn't loaded opens nothing",
+            !web_extensions::perform_action(&tab, "unknown", None),
         );
         page::close(&tab);
         page::close(&blank);
