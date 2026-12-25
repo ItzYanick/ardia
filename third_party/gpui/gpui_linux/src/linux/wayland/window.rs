@@ -177,6 +177,7 @@ pub struct WaylandWindowState {
     hosts_native_views: bool,
     native_view_input: Option<Vec<NativeViewInputStep>>,
     staged_native_view_input: Option<Option<Vec<NativeViewInputStep>>>,
+    pointer_lock_input_override: bool,
     accesskit_adapter: Option<accesskit_unix::Adapter>,
 }
 
@@ -698,6 +699,7 @@ impl WaylandWindowState {
             hosts_native_views: false,
             native_view_input: None,
             staged_native_view_input: None,
+            pointer_lock_input_override: false,
             accesskit_adapter: None,
         })
     }
@@ -1301,6 +1303,29 @@ impl WaylandWindow {
                 {
                     frame_loop.set(FrameLoop::Scheduled);
                     frame_ping.ping();
+                }
+            }
+        }));
+        this.0.native_views.set_pointer_lock_changed(Box::new({
+            let state = Rc::downgrade(&this.0.state);
+            move |locked| {
+                let Some(state) = state.upgrade() else {
+                    return;
+                };
+                let Ok(mut state) = state.try_borrow_mut() else {
+                    return;
+                };
+                if locked {
+                    state.surface.set_input_region(None);
+                    state.pointer_lock_input_override = true;
+                } else if state.pointer_lock_input_override {
+                    apply_input_region(
+                        &state.surface,
+                        &state.globals.compositor,
+                        &state.globals.qh,
+                        state.native_view_input.as_deref(),
+                    );
+                    state.pointer_lock_input_override = false;
                 }
             }
         }));
@@ -2784,6 +2809,7 @@ impl PlatformWindow for WaylandWindow {
         let globals = &state.globals;
         let staged_input = &mut state.staged_native_view_input;
         let applied_input = &mut state.native_view_input;
+        let pointer_lock_input_override = &mut state.pointer_lock_input_override;
         let drew = present_frame(
             &mut *renderer,
             |renderer| renderer.acquire_frame(),
@@ -2796,9 +2822,29 @@ impl PlatformWindow for WaylandWindow {
             },
             |_| {
                 native_views.place(scene);
+                let pointer_locked = native_views.is_pointer_locked();
                 if let Some(steps) = staged_input.take() {
-                    apply_input_region(surface, &globals.compositor, &globals.qh, steps.as_deref());
+                    if !pointer_locked {
+                        apply_input_region(
+                            surface,
+                            &globals.compositor,
+                            &globals.qh,
+                            steps.as_deref(),
+                        );
+                    }
                     *applied_input = steps;
+                }
+                if pointer_locked && !*pointer_lock_input_override {
+                    surface.set_input_region(None);
+                    *pointer_lock_input_override = true;
+                } else if !pointer_locked && *pointer_lock_input_override {
+                    apply_input_region(
+                        surface,
+                        &globals.compositor,
+                        &globals.qh,
+                        applied_input.as_deref(),
+                    );
+                    *pointer_lock_input_override = false;
                 }
             },
             |renderer, frame| renderer.present_rendered(frame),
