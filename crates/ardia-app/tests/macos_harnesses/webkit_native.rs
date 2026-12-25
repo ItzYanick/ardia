@@ -541,7 +541,7 @@ chrome.runtime.onMessage.addListener((address) => { document.documentElement.dat
         ("popup.html", "<!doctype html><script src=\"popup.js\"></script>"),
         (
             "popup.js",
-            "chrome.tabs.query({ active: true, currentWindow: true }).then(([tab]) => chrome.tabs.sendMessage(tab.id, tab.url));",
+            "chrome.permissions.contains({ permissions: [\"privacy\"] }, (held) => chrome.tabs.query({ active: true, currentWindow: true }).then(([tab]) => chrome.tabs.sendMessage(tab.id, `${held} ${tab.url}`)));",
         ),
     ];
 
@@ -591,7 +591,9 @@ chrome.runtime.onMessage.addListener((address) => { document.documentElement.dat
         run.check(
             "an extension's popup finds and messages the tab it was opened on",
             web_extensions::perform_action(&tab, EXTENSION, None)
-                && wait(20, || page_data(&tab, "popup").ends_with("/strict")),
+                && wait(20, || {
+                    page_data(&tab, "popup") == format!("false {base}/strict")
+                }),
         );
         run.check(
             "an extension that isn't loaded opens nothing",

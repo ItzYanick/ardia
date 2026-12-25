@@ -8,9 +8,10 @@ use objc2::runtime::{NSObject, NSObjectProtocol, ProtocolObject};
 use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, available, define_class, msg_send};
 use objc2_foundation::{NSError, NSString, NSURL, NSUUID};
 use objc2_web_kit::{
-    WKWebExtension, WKWebExtensionContext, WKWebExtensionContextPermissionStatus,
-    WKWebExtensionController, WKWebExtensionControllerConfiguration, WKWebExtensionMatchPattern,
-    WKWebExtensionTab, WKWebExtensionWindow, WKWebView, WKWebViewConfiguration, WKWebsiteDataStore,
+    WKUserContentController, WKUserScript, WKUserScriptInjectionTime, WKWebExtension,
+    WKWebExtensionContext, WKWebExtensionContextPermissionStatus, WKWebExtensionController,
+    WKWebExtensionControllerConfiguration, WKWebExtensionMatchPattern, WKWebExtensionTab,
+    WKWebExtensionWindow, WKWebView, WKWebViewConfiguration, WKWebsiteDataStore,
 };
 
 use ardia_state::TabId;
@@ -23,6 +24,7 @@ mod popups;
 
 const RELOAD_GAP: Duration = Duration::from_millis(50);
 const EXTENSION_BROWSER_NAME: &str = "Chrome/159.0.0.0 Safari/537.36";
+const EXTENSION_PAGE_SCRIPT: &str = include_str!("extension_page.js");
 
 define_class!(
     #[unsafe(super(NSObject))]
@@ -293,6 +295,15 @@ fn controller_for(
         configuration.setDefaultWebsiteDataStore(Some(store));
         let views = configuration.webViewConfiguration();
         views.setApplicationNameForUserAgent(Some(&NSString::from_str(EXTENSION_BROWSER_NAME)));
+        let scripts = WKUserContentController::new(mtm);
+        let script = WKUserScript::initWithSource_injectionTime_forMainFrameOnly(
+            WKUserScript::alloc(mtm),
+            &NSString::from_str(EXTENSION_PAGE_SCRIPT),
+            WKUserScriptInjectionTime::AtDocumentStart,
+            false,
+        );
+        scripts.addUserScript(&script);
+        views.setUserContentController(&scripts);
         configuration.setWebViewConfiguration(Some(&views));
         WKWebExtensionController::initWithConfiguration(
             WKWebExtensionController::alloc(mtm),
