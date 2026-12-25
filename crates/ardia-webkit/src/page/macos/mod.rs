@@ -38,7 +38,7 @@ use super::stopped_load::StoppedLoad;
 use super::{
     Disposition, Evaluated, FIND_MAX_COUNT, FRAUD_WARNINGS, HIDE_PASSKEYS, PAGE_SCRIPT, PageNote,
     PageSpec, PageTheme, Pictured, Rgba, application_name, clear_types, count_script, default_zoom,
-    disposition, evaluate_body, hex_color, host_of, is_fullscreen_window_class,
+    disposition, evaluate_body, hex_color, host_of, is_extension_frame, is_fullscreen_window_class,
     is_plain_escape_key, is_web_scheme, normalized_scope, opening_zoom, page_message,
     popup_blocked, private_base, safari_version, store_identifier, swallows_paused_video_click,
     uuid_string,
@@ -415,6 +415,9 @@ impl PageDelegate {
         }
         let target = unsafe { action.targetFrame() };
         let main = target.as_ref().is_some_and(|f| unsafe { f.isMainFrame() });
+        if is_extension_frame(&scheme, target.is_some() && !main) {
+            return WKNavigationActionPolicy::Allow;
+        }
         if !is_web_scheme(&scheme) {
             let source = unsafe { action.sourceFrame() };
             let from_main = source.as_ref().is_some_and(|f| unsafe { f.isMainFrame() }) || main;

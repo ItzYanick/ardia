@@ -87,6 +87,9 @@ fn helpers_follow_webkit_tab() {
     assert_eq!(host_of("https://WWW.Example.com:8/a"), "www.example.com");
     assert!(is_web_scheme("HTTPS"));
     assert!(!is_web_scheme("mailto"));
+    assert!(is_extension_frame("safari-web-extension", true));
+    assert!(!is_extension_frame("safari-web-extension", false));
+    assert!(!is_extension_frame("mailto", true));
     assert_eq!(
         disposition(true, false, false, false),
         Disposition::Background

@@ -17,7 +17,7 @@ use objc2_web_kit::{
 use ardia_state::TabId;
 
 use crate::counted::{main_queue, token};
-use crate::web_extensions::{Anchor, WebExtension, change};
+use crate::web_extensions::{Anchor, SCHEME, WebExtension, change};
 
 #[path = "popups.rs"]
 mod popups;
@@ -221,8 +221,7 @@ fn start(profile: &str, asked: &WebExtension, made: &WKWebExtension, mtm: MainTh
         unsafe { WKWebExtensionContext::initForExtension(WKWebExtensionContext::alloc(mtm), made) };
     unsafe {
         context.setUniqueIdentifier(&NSString::from_str(id));
-        if let Some(base) =
-            NSURL::URLWithString(&NSString::from_str(&format!("webkit-extension://{id}/")))
+        if let Some(base) = NSURL::URLWithString(&NSString::from_str(&format!("{SCHEME}://{id}/")))
         {
             context.setBaseURL(&base);
         }
@@ -294,6 +293,7 @@ fn controller_for(
     }
     let identifier: Retained<NSUUID> = unsafe { store.identifier() }?;
     let controller = unsafe {
+        WKWebExtensionMatchPattern::registerCustomURLScheme(&NSString::from_str(SCHEME), mtm);
         let configuration =
             WKWebExtensionControllerConfiguration::configurationWithIdentifier(&identifier, mtm);
         configuration.setDefaultWebsiteDataStore(Some(store));

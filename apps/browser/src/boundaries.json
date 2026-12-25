@@ -3317,6 +3317,16 @@
       "detected": false
     },
     {
+      "id": "extension:webkit-frame",
+      "source": "extension",
+      "guard": "Mac, webKitExtensions on: a WebKit page may load a safari-web-extension: address only inside a frame, never as the page itself. WebKit serves it only from an extension loaded in that page's own profile, and only for files its manifest lists as web accessible.",
+      "checks": [
+        "crates/ardia-webkit/src/page/tests.rs#fn helpers_follow_webkit_tab",
+        "crates/ardia-app/tests/macos_harnesses/webkit_native.rs#fn a_web_extension_runs_on_a_webkit_page"
+      ],
+      "detected": false
+    },
+    {
       "id": "extension:webkit-worker-folder",
       "source": "extension",
       "guard": "Mac, webKitExtensions on: Ardia runs an extension with a service worker from its own clone, WebKit Extensions/<id> in the profile's folder, and adds a script before the worker. The worker's path comes from the extension's manifest, so any path with a parent folder step leaves the extension in its own folder, and Ardia writes nothing.",

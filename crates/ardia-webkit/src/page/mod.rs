@@ -224,6 +224,10 @@ pub fn is_web_scheme(scheme: &str) -> bool {
     )
 }
 
+pub fn is_extension_frame(scheme: &str, embedded: bool) -> bool {
+    embedded && scheme.eq_ignore_ascii_case(crate::web_extensions::SCHEME)
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Disposition {
     Foreground,

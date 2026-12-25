@@ -3,6 +3,8 @@ use std::path::PathBuf;
 
 pub use crate::platform::web_extensions::{perform_action, runnable_folder, set_enabled, settle};
 
+pub(crate) const SCHEME: &str = "safari-web-extension";
+
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct WebExtension {
     pub id: String,

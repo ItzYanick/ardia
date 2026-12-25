@@ -522,12 +522,13 @@ document.dispatchEvent(new MouseEvent("click", {{ bubbles: true, cancelable: tru
     }
 
     const EXTENSION: &str = "abcdefghijklmnopabcdefghijklmnop";
-    const EXTENSION_FILES: [(&str, &str); 5] = [
+    const EXTENSION_FILES: [(&str, &str); 7] = [
         (
             "manifest.json",
             r#"{"manifest_version":3,"name":"Probe","version":"1","permissions":["tabs"],"host_permissions":["http://127.0.0.1/*"],
 "background":{"service_worker":"worker.js"},"action":{"default_popup":"popup.html"},
-"content_scripts":[{"matches":["http://127.0.0.1/*"],"js":["content.js"]}]}"#,
+"web_accessible_resources":[{"matches":["http://127.0.0.1/*"],"resources":["frame.html"]}],
+"content_scripts":[{"matches":["http://127.0.0.1/*"],"js":["content.js"],"run_at":"document_start"}]}"#,
         ),
         (
             "worker.js",
@@ -538,8 +539,12 @@ chrome.runtime.onMessage.addListener((asked, from, answer) => { if (asked === \"
             "content.js",
             "chrome.runtime.sendMessage(\"hello\").then((agent) => { document.documentElement.dataset.agent = agent; });
 chrome.runtime.sendMessage(\"socket\").then((socket) => { document.documentElement.dataset.socket = socket; });
-chrome.runtime.onMessage.addListener((address) => { document.documentElement.dataset.popup = address; });",
+chrome.runtime.onMessage.addListener((address) => { document.documentElement.dataset.popup = address; });
+addEventListener(\"message\", ({ data }) => { if (data === \"framed\") document.documentElement.dataset.frame = data; });
+addEventListener(\"DOMContentLoaded\", () => { const frame = document.createElement(\"iframe\"); frame.src = chrome.runtime.getURL(\"frame.html\"); document.body.append(frame); });",
         ),
+        ("frame.html", "<!doctype html><script src=\"frame.js\"></script>"),
+        ("frame.js", "parent.postMessage(\"framed\", \"*\");"),
         ("popup.html", "<!doctype html><script src=\"popup.js\"></script>"),
         (
             "popup.js",
@@ -595,6 +600,10 @@ chrome.runtime.onMessage.addListener((address) => { document.documentElement.dat
         run.check(
             "a WebSocket in an extension's worker closes instead of freezing it",
             wait(20, || page_data(&tab, "socket") == "refused"),
+        );
+        run.check(
+            "an extension's own frame loads inside a page",
+            wait(20, || page_data(&tab, "frame") == "framed"),
         );
         run.check(
             "an extension's popup finds and messages the tab it was opened on",
