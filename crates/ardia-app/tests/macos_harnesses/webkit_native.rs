@@ -17,6 +17,7 @@ mod macos {
     };
     use ardia_engine::{ArmedPanel, Rgba};
     use ardia_state::TabId;
+    use ardia_webkit::web_extensions::{self, WebExtension};
     use objc2::rc::Retained;
     use objc2::runtime::{AnyClass, AnyObject, ClassBuilder, NSObjectProtocol};
     use objc2::{ClassType, MainThreadMarker, MainThreadOnly, class, define_class, msg_send};
@@ -518,6 +519,73 @@ document.dispatchEvent(new MouseEvent("click", {{ bubbles: true, cancelable: tru
         container.addSubview(&web);
         let window = offscreen_window_showing(&container)?;
         Some((web, window, container))
+    }
+
+    const EXTENSION: &str = "abcdefghijklmnopabcdefghijklmnop";
+    const EXTENSION_FILES: [(&str, &str); 3] = [
+        (
+            "manifest.json",
+            r#"{"manifest_version":3,"name":"Probe","version":"1","permissions":["tabs"],"host_permissions":["http://127.0.0.1/*"],
+"background":{"service_worker":"worker.js"},
+"content_scripts":[{"matches":["http://127.0.0.1/*"],"js":["content.js"]}]}"#,
+        ),
+        (
+            "worker.js",
+            "chrome.runtime.onMessage.addListener((_, from, answer) => answer(navigator.userAgent));",
+        ),
+        (
+            "content.js",
+            "chrome.runtime.sendMessage(\"hello\").then((agent) => { document.documentElement.dataset.agent = agent; });",
+        ),
+    ];
+
+    fn page_data(tab: &TabId, name: &str) -> String {
+        evaluated_on(
+            tab,
+            &format!("post(\"result\", document.documentElement.dataset.{name} || \"\")"),
+        )
+        .unwrap_or_default()
+    }
+
+    fn a_web_extension_runs_on_a_webkit_page(run: &mut Run, scratch: &Path, base: &str) {
+        if !web_extensions::set_enabled(true) {
+            eprintln!("skip web extensions: this macOS has no WebKit extension support");
+            return;
+        }
+        let folder = scratch.join("probe-extension");
+        std::fs::create_dir_all(&folder).expect("extension folder");
+        for (name, text) in EXTENSION_FILES {
+            std::fs::write(folder.join(name), text).expect("extension file");
+        }
+        let seen: Seen = Arc::new(Mutex::new(Vec::new()));
+        let blank = TabId::new("native-extension-host");
+        page::open(spec(&blank, String::new(), &seen));
+        web_extensions::settle(
+            "native-test",
+            vec![WebExtension {
+                id: EXTENSION.into(),
+                version: "1".into(),
+                folder,
+                apis: ["tabs".to_owned()].into(),
+                hosts: ["http://127.0.0.1/*".to_owned()].into(),
+            }],
+        );
+        let tab = TabId::new("native-extension");
+        page::open(spec(&tab, format!("{base}/strict"), &seen));
+        let window = host_in_window(&tab);
+        run.check(
+            "an extension's worker sees a Chrome user agent",
+            wait(20, || page_data(&tab, "agent").contains(" Chrome/")),
+        );
+        let own = evaluated_on(&tab, "post(\"result\", navigator.userAgent)").unwrap_or_default();
+        run.check(
+            "a page keeps Safari's user agent while extensions run",
+            own.contains(" Version/") && !own.contains("Chrome/"),
+        );
+        page::close(&tab);
+        page::close(&blank);
+        web_extensions::set_enabled(false);
+        drop(window);
     }
 
     fn worker_opener_follows_native_visibility(run: &mut Run, base: &str) {
@@ -2724,6 +2792,7 @@ true"#,
         a_peek_page_waits_for_its_first_paint_on_ardias_backdrop(&mut run, &base, &server);
         webkit_switch_frame_follows_native_visibility(&mut run, &base);
         worker_opener_follows_native_visibility(&mut run, &base);
+        a_web_extension_runs_on_a_webkit_page(&mut run, &scratch, &base);
         let _ = std::fs::remove_dir_all(&scratch);
         eprintln!("{} passed, {} failed", run.passed, run.failures.len());
         if run.failures.is_empty() { 0 } else { 1 }

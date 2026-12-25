@@ -17,6 +17,7 @@ use crate::counted::{main_queue, token};
 use crate::web_extensions::{WebExtension, change};
 
 const RELOAD_GAP: Duration = Duration::from_millis(50);
+const EXTENSION_BROWSER_NAME: &str = "Chrome/159.0.0.0 Safari/537.36";
 
 define_class!(
     #[unsafe(super(NSObject))]
@@ -247,6 +248,9 @@ fn controller_for(
         let configuration =
             WKWebExtensionControllerConfiguration::configurationWithIdentifier(&identifier, mtm);
         configuration.setDefaultWebsiteDataStore(Some(store));
+        let views = configuration.webViewConfiguration();
+        views.setApplicationNameForUserAgent(Some(&NSString::from_str(EXTENSION_BROWSER_NAME)));
+        configuration.setWebViewConfiguration(Some(&views));
         WKWebExtensionController::initWithConfiguration(
             WKWebExtensionController::alloc(mtm),
             &configuration,
