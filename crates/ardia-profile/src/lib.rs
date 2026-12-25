@@ -1,5 +1,7 @@
 pub mod expect;
 mod hist;
+#[cfg(windows)]
+pub mod lock_trace;
 mod names;
 #[cfg(test)]
 mod parity;

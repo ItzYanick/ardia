@@ -135,7 +135,7 @@ type CommitHook = Arc<dyn Fn(&BrowserState) + Send + Sync>;
 
 struct Shared {
     published: Publication,
-    committing: ardia_profile::strict::Mutex<()>,
+    committing: ardia_profile::lock_trace::Mutex<()>,
     ids: IdGen,
     listeners: RwLock<Listeners>,
     pending: Mutex<VecDeque<Update>>,
@@ -257,7 +257,7 @@ impl BrowserStore {
     ) -> Arc<Shared> {
         Arc::new(Shared {
             published: Publication::new(state),
-            committing: ardia_profile::strict::Mutex::new(()),
+            committing: ardia_profile::lock_trace::Mutex::new(()),
             ids,
             listeners: RwLock::new(Listeners::default()),
             commit_hooks: RwLock::new(Vec::new()),
