@@ -631,7 +631,7 @@ pub trait Transport {
     }
 
     fn overview(&self, scope: &str, known: &[String]) -> Result<Overview, TransportError> {
-        self.read(scope, known).map(Overview::from)
+        self.read(scope, known).map(Overview::whole)
     }
 
     fn overview_known(
@@ -639,7 +639,7 @@ pub trait Transport {
         scope: &str,
         known: &IndexMap<String, FileMeta>,
     ) -> Result<Overview, TransportError> {
-        self.read_known(scope, known).map(Overview::from)
+        self.read_known(scope, known).map(Overview::whole)
     }
 
     fn read_files(
