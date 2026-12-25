@@ -1,7 +1,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
 
-pub use crate::platform::web_extensions::{perform_action, set_enabled, settle};
+pub use crate::platform::web_extensions::{perform_action, runnable_folder, set_enabled, settle};
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct WebExtension {

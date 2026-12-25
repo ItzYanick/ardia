@@ -44,10 +44,15 @@ fn wanted(listed: &Value, grants: &Value, profile_dir: &Path) -> Vec<WebExtensio
                 .and_then(Value::as_str)
                 .filter(|path| !path.is_empty())
                 .map(PathBuf::from);
+            let folder = unpacked.or_else(|| store_folder(profile_dir, id, version))?;
+            let own = profile_dir.join("WebKit Extensions").join(id);
             Some(WebExtension {
                 id: id.to_owned(),
                 version: version.unwrap_or_default().to_owned(),
-                folder: unpacked.or_else(|| store_folder(profile_dir, id, version))?,
+                folder: web_extensions::runnable_folder(&folder, &own).unwrap_or_else(|problem| {
+                    log::warn!("{id} runs in WebKit from its own folder: {problem}");
+                    folder
+                }),
                 apis: names(grant, "apis"),
                 hosts: names(grant, "hosts"),
             })

@@ -21,6 +21,10 @@ use crate::web_extensions::{Anchor, WebExtension, change};
 
 #[path = "popups.rs"]
 mod popups;
+#[path = "worker.rs"]
+mod worker;
+
+pub use worker::runnable_folder;
 
 const RELOAD_GAP: Duration = Duration::from_millis(50);
 const EXTENSION_BROWSER_NAME: &str = "Chrome/159.0.0.0 Safari/537.36";

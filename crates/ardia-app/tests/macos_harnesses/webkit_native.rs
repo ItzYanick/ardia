@@ -531,11 +531,13 @@ document.dispatchEvent(new MouseEvent("click", {{ bubbles: true, cancelable: tru
         ),
         (
             "worker.js",
-            "chrome.runtime.onMessage.addListener((_, from, answer) => answer(navigator.userAgent));",
+            "const refused = new Promise((done) => { new WebSocket(\"ws://127.0.0.1:9/\").onclose = () => done(\"refused\"); });
+chrome.runtime.onMessage.addListener((asked, from, answer) => { if (asked === \"socket\") refused.then(answer); else answer(navigator.userAgent); return true; });",
         ),
         (
             "content.js",
             "chrome.runtime.sendMessage(\"hello\").then((agent) => { document.documentElement.dataset.agent = agent; });
+chrome.runtime.sendMessage(\"socket\").then((socket) => { document.documentElement.dataset.socket = socket; });
 chrome.runtime.onMessage.addListener((address) => { document.documentElement.dataset.popup = address; });",
         ),
         ("popup.html", "<!doctype html><script src=\"popup.js\"></script>"),
@@ -563,6 +565,8 @@ chrome.runtime.onMessage.addListener((address) => { document.documentElement.dat
         for (name, text) in EXTENSION_FILES {
             std::fs::write(folder.join(name), text).expect("extension file");
         }
+        let folder = web_extensions::runnable_folder(&folder, &scratch.join("probe-own"))
+            .expect("extension folder WebKit can run");
         let seen: Seen = Arc::new(Mutex::new(Vec::new()));
         let blank = TabId::new("native-extension-host");
         page::open(spec(&blank, String::new(), &seen));
@@ -587,6 +591,10 @@ chrome.runtime.onMessage.addListener((address) => { document.documentElement.dat
         run.check(
             "a page keeps Safari's user agent while extensions run",
             own.contains(" Version/") && !own.contains("Chrome/"),
+        );
+        run.check(
+            "a WebSocket in an extension's worker closes instead of freezing it",
+            wait(20, || page_data(&tab, "socket") == "refused"),
         );
         run.check(
             "an extension's popup finds and messages the tab it was opened on",
