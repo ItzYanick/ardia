@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+curl -sfL -o "$RUNNER_TEMP/a.zip" https://github.com/ardia-browser/ardia/releases/download/v0.2.53/Ardia-0.2.53.zip && ditto -xk "$RUNNER_TEMP/a.zip" "$RUNNER_TEMP/rel"
+for a in "$RUNNER_TEMP/rel/Ardia.app" "/Applications/Google Chrome.app" "/Applications/Google Chrome for Testing.app" /Applications/Firefox.app "/Applications/Microsoft Edge.app"; do echo "=== $a"; codesign -dv "$a" 2>&1 | grep -E 'Authority|TeamIdentifier|Signature='; codesign -d --entitlements - --xml "$a" 2>/dev/null | plutil -convert json -o - - 2>/dev/null; echo; [ -f "$a/Contents/embedded.provisionprofile" ] && security cms -D -i "$a/Contents/embedded.provisionprofile" 2>/dev/null | plutil -extract Entitlements json -o - - ; echo; done
+for f in /System/Library/PrivateFrameworks/AuthenticationServicesCore.framework/Versions/A/XPCServices /System/Library/CoreServices/AuthenticationServicesAgent.app /System/Library/PrivateFrameworks/SafariShared.framework; do ls -d $f 2>/dev/null; done; ps ax -o comm= | grep -i AuthenticationServicesAgent
+p=$(find /System/Library -name 'AuthenticationServicesAgent' -type f 2>/dev/null | head -1); echo "AGENT $p"; strings -a "$p" 2>/dev/null | grep -iE 'web-browser|entitlement' | head -20
+exit 0
